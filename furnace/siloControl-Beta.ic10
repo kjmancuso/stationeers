@@ -1,79 +1,74 @@
-alias silicon d0
-alias silver d1
-alias cobalt d2
-alias coal d3
-alias steel d4
-alias steelmem d5
+# Opens the silos for an order sent by ingotSelector.
+# Protocol and dial indexes: see README.md.
+# Devices (the dispense loop reaches d0-d4 as dr5)
+alias dSilicon d0
+alias dSilver d1
+alias dCobalt d2
+alias dCoal d3
+alias dSteel d4
+alias dSteelMem d5 # optional, mirrors steel stock
+# Registers
+alias rMsg r0
+alias rKey r1
+alias rStacks r2
+alias rCode r3
+alias rShare r4
+alias rDev r5 # index for dr5, keep in r5
+alias rCount r6
+# Constants
+define cMaxKey 99 # larger messages are quantities
+define cOrePerStack 50
 
-alias requestkey r2
-alias requestquant r3
-alias opencount r4
-alias siliconcount r5
-alias silvercount r6
-alias cobaltcount r7
-alias coalcount r8
-alias steelcount r9
+# Recipe table, one entry per dial index. Leading 1 is
+# padding; then one digit per silo d0..d4 giving its
+# share of the order in quarters (4 = all, 2 = half).
+#     1SiAgCoCSt
+push 100000 # 0 off
+push 100000 # 1 copper
+push 100000 # 2 gold
+push 100000 # 3 iron
+push 100000 # 4 lead
+push 100000 # 5 nickel
+push 140000 # 6 silicon
+push 104000 # 7 silver
+push 100000 # 8 constantan
+push 102000 # 9 electrum
+push 100000 # 10 invar
+push 100000 # 11 solder
+push 100010 # 12 steel
+push 100102 # 13 astroloy
+push 102100 # 14 hastelloy
+push 100001 # 15 inconel
+push 121100 # 16 stellite
+push 101000 # 17 waspaloy
 
-start:
-brdns steelmem 3
-l r0 steel Quantity #setting steelmem
-s steelmem Setting r0
-l requestkey db Setting #receiving inputs
+main:
 yield
-beqz requestkey start
-l requestquant db Setting
-div requestquant requestquant 50
-move siliconcount 0 #setting defaults
-move silvercount 0
-move cobaltcount 0
-move coalcount 0
-move steelcount 0
-brne requestkey 6 4 #silicon
-mul siliconcount requestquant 1
-s silicon Setting siliconcount
-s silicon Open 1
-brne requestkey 7 4 #silver
-mul silvercount requestquant 1
-s silver Setting silvercount
-s silver Open 1
-brne requestkey 9 4 #electrum
-mul silvercount requestquant 0.5
-s silver Setting silvercount
-s silver Open 1
-brne requestkey 12 4 #steel
-mul coalcount requestquant 0.25
-s coal Setting coalcount
-s coal Open 1
-brne requestkey 13 7 #astroloy
-mul cobaltcount requestquant 0.25
-mul steelcount requestquant 0.5
-s cobalt Setting cobaltcount
-s cobalt Open 1
-s steel Setting steelcount
-s steel Open 1
-brne requestkey 14 7 #hastelloy
-mul silvercount requestquant 0.5
-mul cobaltcount requestquant 0.25
-s silver Setting silvercount
-s silver Open 1
-s cobalt Setting cobaaltcount
-s cobalt Open 1
-brne requestkey 15 4 #inconel
-mul steelcount requestquant 0.25
-s steel Setting steelcount
-s steel Open 1
-brne requestkey 16 10 #stellite
-mul siliconcount requestquant 0.5
-mul silvercount requestquant 0.25
-mul cobaltcount requestquant 0.25
-s silicon Setting siliconcount
-s silicon Open 1
-s silver Setting silvercount
-s silver Open 1
-s cobalt Setting cobaltcount
-s cobalt Open 1
-brne requestkey 17 4 #waspalloy
-mul silvercount requestquant 0.25
-s silver Setting silvercount
-s silver Open 1
-j start
+brdns dSteelMem 3
+l rCount dSteel Quantity
+s dSteelMem Setting rCount
+l rMsg db Setting
+beqz rMsg main
+bgt rMsg cMaxKey quantity
+move rKey rMsg
+j main
+
+quantity:
+beqz rKey main # quantity without a key: ignore
+div rStacks rMsg cOrePerStack
+get rCode db rKey
+move rKey 0
+move rDev 4
+dispense:
+mod rShare rCode 10
+div rCode rCode 10
+trunc rCode rCode
+beqz rShare next
+mul rShare rShare 0.25
+mul rCount rStacks rShare
+s dr5 Setting rCount
+s dr5 Open 1
+next:
+sub rDev rDev 1
+bgez rDev dispense
+j main

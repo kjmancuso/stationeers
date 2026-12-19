@@ -1,0 +1,60 @@
+# Keeps the N2O lines just above freezing so it stays liquid.
+# N2O freezes at 252.1 K, and the warmer liquid N2O is, the
+# more pressure it needs not to boil. Heaters stop it freezing;
+# coolant pumps stop the stored liquid warming up. The bands
+# don't overlap, so heating and cooling never fight. Empty
+# lines are left alone; leave a pin empty to skip that line.
+# d0 gas pipe analyzer    -> gas pipe heaters "Gas NOS Heaters"
+# d1 liquid pipe analyzer -> liquid pipe heaters
+#                            "Liquid NOS Heaters", and gas
+#                            volume pumps "NOS Coolant Pumps"
+alias dGasAnalyzer d0
+alias dLiquidAnalyzer d1
+alias rTemp r0
+alias rTmp r1
+alias rGasOn r2
+alias rLiquidOn r3
+alias rCoolOn r4
+alias rFull r5
+
+define cHeatOnTemp 255 # K (-18 C): heat below this
+define cHeatOffTemp 258 # K (-15 C): stop heating above this
+define cCoolOffTemp 259 # K (-14 C): stop cooling below this
+define cCoolOnTemp 262 # K (-11 C): cool above this
+define cGasHeater HASH("StructurePipeHeater")
+define cLiquidHeater HASH("StructureLiquidPipeHeater")
+define cPump HASH("StructureVolumePump")
+define cTurboPump HASH("StructureTurboVolumePump")
+define nCoolant HASH("NOS Coolant Pumps")
+
+main:
+yield
+bdns dGasAnalyzer liquid
+l rTemp dGasAnalyzer Temperature
+slt rTmp rTemp cHeatOffTemp
+and rGasOn rGasOn rTmp # keep heating until warm
+slt rTmp rTemp cHeatOnTemp
+or rGasOn rGasOn rTmp # start heating when cold
+l rTmp dGasAnalyzer Pressure
+sgtz rTmp rTmp
+and rGasOn rGasOn rTmp # nothing in the pipe: off
+sbn cGasHeater HASH("Gas NOS Heaters") On rGasOn
+
+liquid:
+bdns dLiquidAnalyzer main
+l rTemp dLiquidAnalyzer Temperature
+sgtz rFull rTemp # empty reads 0 K (liquid alone reads 0 kPa)
+slt rTmp rTemp cHeatOffTemp
+and rLiquidOn rLiquidOn rTmp
+slt rTmp rTemp cHeatOnTemp
+or rLiquidOn rLiquidOn rTmp
+and rLiquidOn rLiquidOn rFull
+sbn cLiquidHeater HASH("Liquid NOS Heaters") On rLiquidOn
+sgt rTmp rTemp cCoolOffTemp
+and rCoolOn rCoolOn rTmp # keep cooling until cold
+sgt rTmp rTemp cCoolOnTemp
+or rCoolOn rCoolOn rTmp # start cooling when warm
+and rCoolOn rCoolOn rFull
+sbn cPump nCoolant On rCoolOn
+sbn cTurboPump nCoolant On rCoolOn
+j main

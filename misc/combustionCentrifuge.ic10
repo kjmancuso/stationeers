@@ -1,0 +1,121 @@
+# Combustion centrifuge controller for its own chip slot (db). It
+# finds the throttle itself, so any fuel works: it steps the throttle
+# up while the RPM climbs, eases off a step when Stress builds (RPM
+# changing too fast), and at top speed steps down while that costs
+# no RPM, so it burns no more fuel than top speed needs.
+# Above cMaxReagents it steps down to idle, ejects once slow, and
+# spins back up. The chip stops while the centrifuge is Off.
+alias rRpm r0
+alias rStress r1
+alias rThrottle r2
+alias rDelta r3 # RPM change since the last tick
+alias rLastRpm r4
+alias rLastStress r5
+alias rHold r6 # ticks before the next throttle change
+alias rLast r7 # last step: 1 raised, -1 lowered, 0 other
+alias rEmptying r8 # 1 while stepping down to eject
+alias rTmp r9
+alias rTmp2 r10
+
+define cLimiter 100 # burn as much of the fuel as it can
+define cStep 10 # the throttle only takes multiples of 10
+define cHoldTicks 4 # wait 2 s after a raise before the next
+define cEaseTicks 2 # wait 1 s after easing off before the next
+define cRetryTicks 120 # at top speed, look again after 60 s
+define cSteady 0.5 # RPM change per tick that counts as level
+define cStressOk 5 # only raise the throttle below this Stress
+define cEjectRpm 20 # eject below this RPM
+define cMinReagents 2 # counts as empty below this
+define cMaxReagents 2500 # step down and eject above this
+
+s db CombustionLimiter cLimiter
+l rThrottle db Throttle
+l rLastRpm db Rpm
+l rLastStress db Stress
+
+main:
+yield
+l rTmp db Open
+bnez rTmp ejecting
+l rRpm db Rpm
+l rStress db Stress
+sub rDelta rRpm rLastRpm
+move rLastRpm rRpm
+sub rTmp rStress rLastStress
+move rLastStress rStress
+sub rHold rHold 1
+blez rTmp steady
+# Stress is building: ease off, unless we just did
+slez rTmp rHold
+sgtz rTmp2 rLast
+or rTmp rTmp rTmp2
+beqz rTmp apply
+sgtz rTmp rDelta
+sltz rTmp2 rDelta
+sub rTmp rTmp2 rTmp # -1 if speeding up, 1 if slowing down
+mul rTmp rTmp cStep
+add rThrottle rThrottle rTmp
+move rHold cEaseTicks
+move rLast 0
+j apply
+
+steady:
+bgtz rHold apply
+bgt rStress cStressOk apply # let Stress settle first
+bnez rEmptying lower
+abs rTmp rDelta
+blt rTmp cSteady atSpeed
+bgtz rDelta raise # still speeding up: push on
+bltz rLast backUp # falling after a step down: one too many
+j raise # falling for another reason (e.g. fuel): push on
+atSpeed: # the RPM has levelled off
+bgtz rLast lower # the last raise added nothing: undo it
+bltz rLast lower # a step down cost nothing: try another
+raise:
+move rLast 0
+bge rThrottle 100 apply
+add rThrottle rThrottle cStep
+move rLast 1
+move rHold cHoldTicks
+j apply
+backUp: # top speed needs one more step: hold it there a while
+add rThrottle rThrottle cStep
+move rLast 0
+move rHold cRetryTicks
+j apply
+lower:
+move rLast 0
+beqz rThrottle apply # idle: leave rHold run out
+sub rThrottle rThrottle cStep
+sub rLast rEmptying 1 # -1, or 0 when stepping down to eject
+move rHold cHoldTicks
+
+apply:
+max rThrottle rThrottle 0
+min rThrottle rThrottle 100
+s db Throttle rThrottle
+bnez rEmptying idling
+l rTmp db Reagents
+sgt rEmptying rTmp cMaxReagents
+beqz rEmptying main
+move rHold 0 # start stepping down now
+move rLast 0
+j main
+idling: # eject at idle once slow, or once it stops slowing
+bnez rThrottle main
+slt rTmp rRpm cEjectRpm
+sgez rTmp2 rDelta
+slez rDelta rHold
+and rTmp2 rTmp2 rDelta
+or rTmp rTmp rTmp2
+s db Open rTmp
+j main
+
+ejecting:
+l rTmp db Reagents
+bge rTmp cMinReagents main
+s db Open 0
+move rEmptying 0
+l rLastRpm db Rpm
+l rLastStress db Stress
+j main

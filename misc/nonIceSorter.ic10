@@ -1,0 +1,12 @@
+# Programs the logic sorter on d0 to divert anything that
+# isn't ice (sorting class Ices); ices go straight through.
+alias sorter d0
+
+clr sorter # drop any old instructions
+
+sll r0 SortingClass.Ices 16
+sll r1 NotEquals 8
+or r0 r0 r1
+or r0 r0 SorterInstruction.FilterSortingClassCompare
+
+put sorter 0 r0

@@ -1,19 +1,75 @@
-alias sorter d0
-alias instruction r0
+# Programs every "<Material> Sorter" on the network to let
+# through only its material, and "Silo Sorter" to divert
+# all but ores and steel. No pins needed. Runs once:
+# reset the chip after building or renaming a sorter.
+# Registers
+alias rItem r0
+alias rName r1
+alias rId r2
+alias rInstr r3
+# Constants
+define cSorter HASH("StructureLogicSorter")
 
-define COAL 1724793494
-define COBALT -983091249
-define COPPER -707307845
-define GOLD -1348105509
-define IRON 1758427767
-define LEAD -190236170
-define NICKEL 1830218956
-define SILICON 1103972403
-define SILVER -916518678
-define STEEL -654790771
-define URANIUM -1516581844
+j main
 
-sll instruction COAL 8
-or instruction instruction 1
+# program(rItem, rName): filter sorter rName to rItem.
+# Skips the call if no sorter has that name.
+program:
+lbn rId cSorter rName ReferenceId Sum
+beqz rId ra
+clrd rId
+sll rInstr rItem 8
+or rInstr rInstr SorterInstruction.FilterPrefabHashEquals
+putd rId 0 rInstr
+j ra
 
-put sorter 0 instruction
+main:
+move rItem HASH("ItemCoalOre")
+move rName HASH("Coal Sorter")
+jal program
+move rItem HASH("ItemCobaltOre")
+move rName HASH("Cobalt Sorter")
+jal program
+move rItem HASH("ItemCopperOre")
+move rName HASH("Copper Sorter")
+jal program
+move rItem HASH("ItemGoldOre")
+move rName HASH("Gold Sorter")
+jal program
+move rItem HASH("ItemIronOre")
+move rName HASH("Iron Sorter")
+jal program
+move rItem HASH("ItemLeadOre")
+move rName HASH("Lead Sorter")
+jal program
+move rItem HASH("ItemNickelOre")
+move rName HASH("Nickel Sorter")
+jal program
+move rItem HASH("ItemSiliconOre")
+move rName HASH("Silicon Sorter")
+jal program
+move rItem HASH("ItemSilverOre")
+move rName HASH("Silver Sorter")
+jal program
+move rItem HASH("ItemSteelIngot")
+move rName HASH("Steel Sorter")
+jal program
+move rItem HASH("ItemUraniumOre")
+move rName HASH("Uranium Sorter")
+jal program
+# Silo Sorter: divert anything that is neither ore nor
+# steel ingot; ores and steel go straight through
+lbn rId cSorter HASH("Silo Sorter") ReferenceId Sum
+beqz rId done
+clrd rId
+sd rId Mode 0 # All: divert only if both instructions match
+move rItem HASH("ItemSteelIngot")
+sll rInstr rItem 8
+or rInstr rInstr SorterInstruction.FilterPrefabHashNotEquals
+putd rId 0 rInstr
+sll rInstr SortingClass.Ores 16
+sll rItem NotEquals 8
+or rInstr rInstr rItem
+or rInstr rInstr SorterInstruction.FilterSortingClassCompare
+putd rId 1 rInstr
+done:

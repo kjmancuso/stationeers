@@ -1,0 +1,98 @@
+# Gas filtration controller: runs in the Filtration unit's own
+# chip slot and turns the unit on only while a fitted filter's
+# gas is present at the input. Any filter type or size works:
+# the gas is read from the filter's FilterType.
+# d0 (optional) LED: green running, off no input gas,
+# yellow no usable filter, red an output over pressure.
+alias dFiltration db
+alias dLED d0
+alias rState r10
+alias rFirst r9
+
+define cMaxOutputPressure 48000 # kPa, either output
+define cMinPartialPressure 50 # kPa of the filter's gas at input
+
+# run states; the better of the two filter slots wins
+define sOverPressure -2
+define sNoFilter -1
+define sOff 0
+define sRunning 1
+
+main:
+yield
+move rState sOverPressure
+l r0 dFiltration PressureOutput
+l r1 dFiltration PressureOutput2
+max r0 r0 r1
+bge r0 cMaxOutputPressure update
+move rState sOff
+l r0 dFiltration PressureInput
+beqz r0 update
+move r0 0
+jal checkSlot
+move rFirst r0
+move r0 1
+jal checkSlot
+max rState rFirst r0
+
+update:
+sgtz r0 rState
+s dFiltration Mode r0
+bdseal dLED setLED
+j main
+
+setLED:
+l r0 dLED PrefabHash
+bne r0 HASH("StructureDiode") ra
+add r0 rState 6 # -2 red (4), -1 yellow (5)
+seq r1 rState sRunning
+select r0 r1 2 r0 # running green (2)
+s dLED Color r0
+snez r0 rState
+s dLED On r0
+j ra
+
+# r0 = slot -> r0 = sNoFilter, sOff or sRunning
+checkSlot:
+ls r1 dFiltration r0 Occupied
+beqz r1 noFilter
+ls r1 dFiltration r0 Quantity
+beqz r1 noFilter
+ls r1 dFiltration r0 FilterType # a GasType value
+move r2 -1 # input ratio of that gas, -1 = unknown gas
+brne r1 1 2 # Oxygen
+l r2 dFiltration RatioOxygenInput
+brne r1 2 2 # Nitrogen
+l r2 dFiltration RatioNitrogenInput
+brne r1 4 2 # CarbonDioxide
+l r2 dFiltration RatioCarbonDioxideInput
+brne r1 8 2 # Methane (Volatiles filters)
+l r2 dFiltration RatioMethaneInput
+brne r1 16 2 # Pollutant
+l r2 dFiltration RatioPollutantInput
+brne r1 32 2 # Water
+l r2 dFiltration RatioWaterInput
+brne r1 64 2 # NitrousOxide
+l r2 dFiltration RatioNitrousOxideInput
+brne r1 16384 2 # Hydrogen
+l r2 dFiltration RatioHydrogenInput
+brne r1 65536 2 # PollutedWater
+l r2 dFiltration RatioPollutedWaterInput
+brne r1 131072 2 # Hydrazine
+l r2 dFiltration RatioHydrazineInput
+brne r1 1048576 2 # Helium
+l r2 dFiltration RatioHeliumInput
+brne r1 4194304 2 # Silanol
+l r2 dFiltration RatioSilanolInput
+brne r1 16777216 2 # HydrochloricAcid
+l r2 dFiltration RatioHydrochloricAcidInput
+brne r1 67108864 2 # Ozone
+l r2 dFiltration RatioOzoneInput
+bltz r2 noFilter
+l r1 dFiltration PressureInput
+mul r2 r2 r1
+sgt r0 r2 cMinPartialPressure
+j ra
+noFilter:
+move r0 sNoFilter
+j ra

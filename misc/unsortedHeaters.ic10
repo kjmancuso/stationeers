@@ -1,0 +1,25 @@
+# Keeps the unsorted liquid line from freezing. Heats below
+# 0 C and stops once it's back above cOffTemp, so the heaters
+# don't flick on and off at 0 C. An empty line isn't heated.
+# d0 liquid pipe analyzer -> liquid pipe heaters
+#                            "Unsorted Liquid Heaters"
+alias dAnalyzer d0
+alias rTemp r0
+alias rTmp r1
+alias rOn r2
+
+define cOnTemp 273.15 # K (0 C): heat below this
+define cOffTemp 278.15 # K (5 C): stop heating above this
+define cHeater HASH("StructureLiquidPipeHeater")
+
+main:
+yield
+l rTemp dAnalyzer Temperature
+slt rTmp rTemp cOffTemp
+and rOn rOn rTmp # keep heating until warm
+slt rTmp rTemp cOnTemp
+or rOn rOn rTmp # start heating below 0 C
+sgtz rTmp rTemp # empty reads 0 K (liquid alone reads 0 kPa)
+and rOn rOn rTmp # nothing in the pipe: off
+sbn cHeater HASH("Unsorted Liquid Heaters") On rOn
+j main

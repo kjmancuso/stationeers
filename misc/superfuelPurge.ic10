@@ -1,0 +1,24 @@
+# Superfuel mixing: shuts the purge valve off when the pipe
+# analyzer reads above cMaxPressure. It stays off until the
+# pressure falls cBand below that, so it doesn't flick on and
+# off every tick at the limit.
+alias dAnalyzer d0 # pipe analyzer on the line to watch
+alias dValve d1 # purge valve
+alias rPressure r0
+alias rOn r1
+alias rTmp r2
+
+define cMaxPressure 500 # kPa
+define cBand 25 # kPa; 0 = reopen as soon as it's at the limit
+
+main:
+yield
+l rPressure dAnalyzer Pressure
+l rOn dValve On
+sle rTmp rPressure cMaxPressure
+and rOn rOn rTmp # an open valve shuts above the limit
+sub rTmp cMaxPressure cBand
+sle rTmp rPressure rTmp
+or rOn rOn rTmp # a shut valve reopens below the gap
+s dValve On rOn
+j main

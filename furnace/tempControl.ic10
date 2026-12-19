@@ -1,97 +1,124 @@
-alias Furnace d0
-alias HotPump d1
-alias ColdPump d2
-alias Indicator d3
-alias targetIngotMem d4
-alias quantMem d5
+# Holds the furnace inside the window ingotSelector set,
+# then drains it once the right ingot is made.
+# Devices
+alias dFurnace d0
+alias dHotPump d1 # fuel
+alias dColdPump d2 # coolant
+alias dIndicator d3 # LED
+alias dTargetIngot d4 # Logic Memory from ingotSelector
+alias dQuantityMem d5 # Logic Memory from ingotSelector
+# Registers
+alias rTemp r0
+alias rPress r1
+alias rTMax r2
+alias rTMin r3
+alias rPMax r4
+alias rPMin r5
+alias rTarget r6
+alias rRecipe r7
+alias rWant r8
+alias rHave r9
+alias rPressed r10
+# Constants
+define cMemory HASH("StructureLogicMemory")
+define cDisplay HASH("StructureConsoleLED5")
+define cButton HASH("StructureLogicButton")
+define cFastVentPress 60000
+define cVentPress 57000
+define cDrainedPress 1000
+# LED colours
+define cBlue 0
+define cGray 1
+define cGreen 2
+define cOrange 3
+define cRed 4
+define cWhite 6
+define cBrown 8
 
-alias furnTemp r0
-alias furnPress r1
-alias tempmax r2
-alias tempmin r3
-alias pressmax r4
-alias pressmin r5
-alias targetIngot r11
+s dHotPump On 0
+s dColdPump On 0
+s dHotPump Setting 50
+s dColdPump Setting 30
+s dFurnace SettingInput 100
+sbn cDisplay HASH("tempMin Display") Mode 3
+sbn cDisplay HASH("tempMax Display") Mode 3
+sbn cDisplay HASH("pressMin Display") Mode 14
+sbn cDisplay HASH("pressMax Display") Mode 14
 
-s HotPump On 0
-s ColdPump On 0
-s HotPump Setting 50 #Fuel Setting
-s ColdPump Setting 30 #Coolant Setting
-s Furnace SettingInput 100
+idle:
+yield
+lbn rTMax cMemory HASH("tempMax") Setting Sum
+lbn rTMin cMemory HASH("tempMin") Setting Sum
+lbn rPMax cMemory HASH("pressMax") Setting Sum
+lbn rPMin cMemory HASH("pressMin") Setting Sum
+sbn cDisplay HASH("tempMin Display") Setting rTMin
+sbn cDisplay HASH("tempMax Display") Setting rTMax
+sbn cDisplay HASH("pressMin Display") Setting rPMin
+sbn cDisplay HASH("pressMax Display") Setting rPMax
+lbn rPressed cButton HASH("FurnaceActivate") Activate Sum
+beqz rPressed idle
+s dIndicator On 1
+s dIndicator Color cWhite
 
-sbn -815193061 HASH("tempMin Display") Mode 3
-sbn -815193061 HASH("tempMax Display") Mode 3
-sbn -815193061 HASH("pressMin Display") Mode 14
-sbn -815193061 HASH("pressMax Display") Mode 14
-pre:
-lbn tempmax -851746783 HASH("tempMax") Setting 1
-lbn tempmin -851746783 HASH("tempMin") Setting 1
-lbn pressmax -851746783 HASH("pressMax") Setting 1
-lbn pressmin -851746783 HASH("pressMin") Setting 1
-sbn -815193061 HASH("tempMin Display") Setting tempmin
-sbn -815193061 HASH("tempMax Display") Setting tempmax
-sbn -815193061 HASH("pressMin Display") Setting pressmin
-sbn -815193061 HASH("pressMax Display") Setting pressmax
-lbn r7 491845673 HASH("FurnaceActivate") Activate 1
-beqz r7 pre
-s Indicator On 1
-s Indicator Color 6
-j start
+run:
+yield
+l rTarget dTargetIngot Setting
+beqz rTarget finish
+# Done once the furnace holds all the ore and the right recipe
+l rRecipe dFurnace RecipeHash
+l rWant dQuantityMem Setting
+l rHave dFurnace Reagents
+brne rWant rHave 2
+beq rRecipe rTarget finish
+l rPress dFurnace Pressure
+l rTemp dFurnace Temperature
+bgt rPress cFastVentPress fastVent
+bgt rPress cVentPress vent
+ble rTemp rTMin warmUp
+ble rPress rPMin warmUp
+s dHotPump On 0
+bge rPress rPMax slowVent
+s dFurnace SettingOutput 0
+bge rTemp rTMax coolDown
+s dColdPump On 0
+j run
 
-start:
-l targetIngot targetIngotMem Setting
-beqz targetIngot end
-l r10 Furnace RecipeHash
-l r12 quantMem Setting
-l r16 Furnace Reagents
-brne r12 r16 2
-beq r10 targetIngot end
-l furnPress Furnace Pressure
-l furnTemp Furnace Temperature
-bgt furnPress 60000 fastvent
-bgt furnPress 57000 vent
-ble furnTemp tempmin warmup
-ble furnPress pressmin warmup
-s HotPump On 0
-bge furnPress pressmax slowvent
-s Furnace SettingOutput 0
-bge furnTemp tempmax cooldown
-s ColdPump On 0
-j start
-warmup:
-s Indicator Color 3
-s Furnace SettingOutput 0
-s HotPump On 1
-s Furnace Activate 1
-j start
-slowvent:
-s Indicator Color 8
-s HotPump On 0
-s Furnace SettingOutput 15
-j start
+warmUp:
+s dIndicator Color cOrange
+s dFurnace SettingOutput 0
+s dHotPump On 1
+s dFurnace Activate 1
+j run
+slowVent:
+s dIndicator Color cBrown
+s dHotPump On 0
+s dFurnace SettingOutput 15
+j run
 vent:
-s Furnace SettingOutput 30
-s Indicator Color 0
-j start
-fastvent:
-s Indicator Color 4
-s Furnace SettingOutput 100
-j start
-cooldown:
-s Indicator Color 1
-s ColdPump On 1
-j start
+s dIndicator Color cBlue
+s dFurnace SettingOutput 30
+j run
+fastVent:
+s dIndicator Color cRed
+s dFurnace SettingOutput 100
+j run
+coolDown:
+s dIndicator Color cGray
+s dColdPump On 1
+j run
 
-end:
-s Indicator Color 2
-s HotPump On 0
-s ColdPump On 0
-s Furnace Open 1
-s Furnace SettingOutput 100
-l furnPress Furnace Pressure
-brge furnPress 1000 -1
-s Furnace SettingOutput 0
-s Furnace Open 0
-s Indicator Color 6
-s Indicator On 0
-j pre
+finish:
+s dIndicator Color cGreen
+s dHotPump On 0
+s dColdPump On 0
+s dFurnace Open 1
+s dFurnace SettingOutput 100
+drain:
+yield
+l rPress dFurnace Pressure
+bge rPress cDrainedPress drain
+s dFurnace SettingOutput 0
+s dFurnace Open 0
+s dIndicator Color cWhite
+s dIndicator On 0
+j idle
