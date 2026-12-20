@@ -61,15 +61,15 @@ push 35000550010400
 push HASH("ItemSteelIngot") # 12
 push cPlain
 push HASH("ItemAstroloyIngot") # 13
-push 100010000300400
+push 100002000300400
 push HASH("ItemHastelloyIngot") # 14
 push 95001000250300
 push HASH("ItemInconelIngot") # 15
-push 100010000235240
+push 60000900235240
 push HASH("ItemStelliteIngot") # 16
-push 180010000100200
+push 180002500100200
 push HASH("ItemWaspaloyIngot") # 17
-push 40000800500550
+push 40000800500600
 
 main:
 yield
