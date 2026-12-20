@@ -1,124 +1,128 @@
-# Holds the furnace inside the window ingotSelector set,
-# then drains it once the right ingot is made.
-# Devices
+# Holds the furnace mid-window, then empties it when done.
 alias dFurnace d0
 alias dHotPump d1 # fuel
 alias dColdPump d2 # coolant
 alias dIndicator d3 # LED
 alias dTargetIngot d4 # Logic Memory from ingotSelector
 alias dQuantityMem d5 # Logic Memory from ingotSelector
-# Registers
 alias rTemp r0
 alias rPress r1
 alias rTMax r2
 alias rTMin r3
 alias rPMax r4
 alias rPMin r5
-alias rTarget r6
-alias rRecipe r7
-alias rWant r8
-alias rHave r9
-alias rPressed r10
-# Constants
+alias rTLo r6 # aim band: heat below it, cool above it
+alias rTHi r7
+alias rColor r8
+alias rPLo r9 # aim band: add gas below it, bleed above it
+alias rPHi r10
+alias rTarget r11
+alias rLitres r11 # shares r11: free while regulating
+alias rA r12
+alias rB r13
+alias rOpen r14 # exporting ingots
+alias rRate r15
 define cMemory HASH("StructureLogicMemory")
-define cDisplay HASH("StructureConsoleLED5")
 define cButton HASH("StructureLogicButton")
-define cFastVentPress 60000
-define cVentPress 57000
-define cDrainedPress 1000
-# LED colours
-define cBlue 0
-define cGray 1
-define cGreen 2
-define cOrange 3
-define cRed 4
-define cWhite 6
-define cBrown 8
-
+define cTMargin 100 # band edge: a quarter of the window in,
+define cPMargin 1000 # at most this far
+define cHotRate 50 # pump litres per tick outside the window
+define cColdRate 30
+define cTrimRate 5 # inside it; lower if pressure jumps
+# LED: 3 orange heat, 1 gray cool, 8 brown vent, 2 green done
 s dHotPump On 0
 s dColdPump On 0
-s dHotPump Setting 50
-s dColdPump Setting 30
 s dFurnace SettingInput 100
-sbn cDisplay HASH("tempMin Display") Mode 3
-sbn cDisplay HASH("tempMax Display") Mode 3
-sbn cDisplay HASH("pressMin Display") Mode 14
-sbn cDisplay HASH("pressMax Display") Mode 14
-
 idle:
 yield
+lbn rA cButton HASH("FurnaceActivate") Activate Sum
+beqz rA idle
+# Window from ingotSelector, and an aim band inside it
 lbn rTMax cMemory HASH("tempMax") Setting Sum
 lbn rTMin cMemory HASH("tempMin") Setting Sum
 lbn rPMax cMemory HASH("pressMax") Setting Sum
 lbn rPMin cMemory HASH("pressMin") Setting Sum
-sbn cDisplay HASH("tempMin Display") Setting rTMin
-sbn cDisplay HASH("tempMax Display") Setting rTMax
-sbn cDisplay HASH("pressMin Display") Setting rPMin
-sbn cDisplay HASH("pressMax Display") Setting rPMax
-lbn rPressed cButton HASH("FurnaceActivate") Activate Sum
-beqz rPressed idle
+sub rA rTMax rTMin
+div rA rA 4
+min rA rA cTMargin
+add rTLo rTMin rA
+sub rTHi rTMax rA
+sub rA rPMax rPMin
+div rA rA 4
+min rA rA cPMargin
+add rPLo rPMin rA
+sub rPHi rPMax rA
+move rOpen 0
 s dIndicator On 1
-s dIndicator Color cWhite
-
 run:
 yield
 l rTarget dTargetIngot Setting
-beqz rTarget finish
-# Done once the furnace holds all the ore and the right recipe
-l rRecipe dFurnace RecipeHash
-l rWant dQuantityMem Setting
-l rHave dFurnace Reagents
-brne rWant rHave 2
-beq rRecipe rTarget finish
+beqz rTarget drain
+l rB dFurnace Reagents
+beqz rOpen checkDone
+beqz rB drain # every ingot is out
+j regulate
+checkDone:
+# All ore in and recipe matches (only does in the window)
+l rA dQuantityMem Setting
+bne rA rB regulate
+l rA dFurnace RecipeHash
+bne rA rTarget regulate
+move rOpen 1
+s dFurnace Open 1
+regulate:
 l rPress dFurnace Pressure
 l rTemp dFurnace Temperature
-bgt rPress cFastVentPress fastVent
-bgt rPress cVentPress vent
-ble rTemp rTMin warmUp
-ble rPress rPMin warmUp
-s dHotPump On 0
-bge rPress rPMax slowVent
-s dFurnace SettingOutput 0
-bge rTemp rTMax coolDown
-s dColdPump On 0
-j run
-
-warmUp:
-s dIndicator Color cOrange
-s dFurnace SettingOutput 0
-s dHotPump On 1
+# rA heat, rB cool; low pressure: fuel if cool, coolant if hot
+slt rA rTemp rTLo
+sgt rB rTemp rTHi
+brge rPress rPLo 5
+add rB rTLo rTHi
+div rB rB 2
+slt rA rTemp rB
+seqz rB rA
+s dHotPump On rA
+s dColdPump On rB
+sge rRate rTemp rTMin
+sge rColor rPress rPMin
+and rRate rRate rColor
+select rColor rRate cTrimRate cHotRate
+s dHotPump Setting rColor
+select rColor rRate cTrimRate cColdRate
+s dColdPump Setting rColor
+# Vent back to mid-band (keeps the heat): surplus/P * nRT/P L
+move rColor 6 # white: holding
+move rRate 0
+brle rPress rPHi 11
+move rColor 8
+add rRate rPLo rPHi
+div rRate rRate 2
+sub rRate rPress rRate
+l rLitres dFurnace TotalMoles
+mul rRate rRate rLitres
+mul rRate rRate 8.314
+mul rRate rRate rTemp
+div rRate rRate rPress
+div rRate rRate rPress
+select rColor rB 1 rColor
+select rColor rA 3 rColor
+select rColor rOpen 2 rColor
+s dFurnace SettingOutput rRate
+s dIndicator Color rColor
+beqz rA run
 s dFurnace Activate 1
 j run
-slowVent:
-s dIndicator Color cBrown
-s dHotPump On 0
-s dFurnace SettingOutput 15
-j run
-vent:
-s dIndicator Color cBlue
-s dFurnace SettingOutput 30
-j run
-fastVent:
-s dIndicator Color cRed
-s dFurnace SettingOutput 100
-j run
-coolDown:
-s dIndicator Color cGray
-s dColdPump On 1
-j run
-
-finish:
-s dIndicator Color cGreen
+drain:
+s dIndicator Color 2
 s dHotPump On 0
 s dColdPump On 0
 s dFurnace Open 1
 s dFurnace SettingOutput 100
-drain:
+drainWait:
 yield
 l rPress dFurnace Pressure
-bge rPress cDrainedPress drain
+bge rPress 1000 drainWait
 s dFurnace SettingOutput 0
 s dFurnace Open 0
-s dIndicator Color cWhite
 s dIndicator On 0
 j idle

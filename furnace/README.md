@@ -20,10 +20,10 @@ Chips
 -----
 | Script                 | Does                                                        |
 |------------------------|-------------------------------------------------------------|
-| ingotSelector          | Dials -> recipe, furnace window and ore order; sends the    |
-|                        | order to the silos on button                                |
+| ingotSelector          | Dials -> recipe, furnace window (and its displays) and ore  |
+|                        | order; sends the order to the silos on button               |
 | siloControl-Alpha/Beta | Open the right silos for an order                           |
-| tempControl            | Holds the furnace in the window, drains it when done        |
+| tempControl            | Holds the furnace mid-window, empties it when done          |
 
 ingotSelector pins
 ------------------
@@ -40,7 +40,7 @@ Named devices
 The chips find these by name on the data network, so name them exactly:
 
 * Logic Memory: `tempMin`, `tempMax`, `pressMin`, `pressMax` (written by ingotSelector)
-* Small Displays: `tempMin Display`, `tempMax Display`, `pressMin Display`, `pressMax Display`
+* Small Displays: `tempMin Display`, `tempMax Display`, `pressMin Display`, `pressMax Display` (written by ingotSelector)
 * Button: `FurnaceActivate`
 * IC Housings of both silo chips: `Dispenser`
 

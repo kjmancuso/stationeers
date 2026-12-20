@@ -1,13 +1,11 @@
 # Turns the dials into the recipe, its furnace window and
 # the ore order; sends the order to the silo chips when
 # FurnaceActivate is pressed. See README.md.
-# Devices
 alias dIngotDial d0
 alias dTargetIngot d1 # Logic Memory, read by tempControl
 alias dQuantityDial d2
 alias dQuantityDisplay d3
 alias dQuantityMem d4 # Logic Memory, read by tempControl
-# Registers
 alias rIngot r0
 alias rAddr r1
 alias rHash r2
@@ -19,15 +17,19 @@ alias rPMax r7
 alias rDial r8
 alias rQuantity r9
 alias rPressed r10
-# Constants
 define cMemory HASH("StructureLogicMemory")
 define cButton HASH("StructureLogicButton")
 define cHousing HASH("StructureCircuitHousing")
+define cDisplay HASH("StructureConsoleLED5")
 define cMaxIngot 17
 define cSteel 12
 define cFirstSuperalloy 13
 define cPlain 100010000010400
 
+sbn cDisplay HASH("tempMin Display") Mode 3
+sbn cDisplay HASH("tempMax Display") Mode 3
+sbn cDisplay HASH("pressMin Display") Mode 14
+sbn cDisplay HASH("pressMax Display") Mode 14
 # Recipe table: per dial index, the recipe hash and then
 # its window packed in digit groups of 4 5 3 3:
 # tMin K, tMax K, pMin and pMax in 100 kPa, so
@@ -94,6 +96,10 @@ sbn cMemory HASH("tempMin") Setting rTMin
 sbn cMemory HASH("tempMax") Setting rTMax
 sbn cMemory HASH("pressMin") Setting rPMin
 sbn cMemory HASH("pressMax") Setting rPMax
+sbn cDisplay HASH("tempMin Display") Setting rTMin
+sbn cDisplay HASH("tempMax Display") Setting rTMax
+sbn cDisplay HASH("pressMin Display") Setting rPMin
+sbn cDisplay HASH("pressMax Display") Setting rPMax
 # Order size
 l rDial dQuantityDial Setting
 mul rQuantity rDial 500
