@@ -1,0 +1,35 @@
+# Radiator loop: turns the active vent off when the pipe
+# analyzer reads below 20 C, and back on once it's above
+# cOnTemp, so it doesn't flick on and off at 20 C.
+# An empty pipe (reads 0 K) also turns it off.
+# The turbo pump powers off above 30 C and back on once
+# it's below cPumpOnTemp.
+alias dAnalyzer d0 # pipe analyzer on the radiator line
+alias dVent d1 # active vent
+alias dPump d2 # turbo pump
+alias rTemp r0
+alias rOn r1
+alias rTmp r2
+alias rPump r3
+
+define cOffTemp 293.15 # K (20 C): vent off below this
+define cOnTemp 298.15 # K (25 C): vent back on above this
+define cPumpOffTemp 303.15 # K (30 C): pump off above this
+define cPumpOnTemp 298.15 # K (25 C): pump back on below this
+
+main:
+yield
+l rTemp dAnalyzer Temperature
+l rOn dVent On
+sge rTmp rTemp cOffTemp
+and rOn rOn rTmp # a running vent stops below 20 C
+sgt rTmp rTemp cOnTemp
+or rOn rOn rTmp # a stopped vent restarts above 25 C
+s dVent On rOn
+l rPump dPump On
+sle rTmp rTemp cPumpOffTemp
+and rPump rPump rTmp # a running pump stops above 30 C
+slt rTmp rTemp cPumpOnTemp
+or rPump rPump rTmp # a stopped pump restarts below 25 C
+s dPump On rPump
+j main

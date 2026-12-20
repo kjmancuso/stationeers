@@ -1,0 +1,24 @@
+# Keeps the room at or below 80 kPa: turns off every Large
+# Powered Vent named "CO2 Vent" once the gas sensor reads
+# cMaxPressure, and back on when it falls cBand below that.
+alias dSensor d0 # gas sensor in the room
+alias rPress r0
+alias rOn r1
+alias rTmp r2
+define cVent HASH("StructurePoweredVentLarge")
+define cName HASH("CO2 Vent")
+define cMaxPressure 80 # kPa
+define cBand 5 # kPa; 0 = back on as soon as it's under
+
+main:
+yield
+l rPress dSensor Pressure
+lbn rOn cVent cName On Maximum
+sgtz rOn rOn # no such vent reads -inf, which breaks and/or
+slt rTmp rPress cMaxPressure
+and rOn rOn rTmp # a running vent stops at the limit
+sub rTmp cMaxPressure cBand
+slt rTmp rPress rTmp
+or rOn rOn rTmp # a stopped vent restarts below the gap
+sbn cVent cName On rOn
+j main

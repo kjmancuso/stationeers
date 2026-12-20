@@ -1,0 +1,63 @@
+# Grow lights from tray efficiency. Trays can't report light
+# directly, only Efficiency (growth rate, light included).
+# A plant needs light AND darkness each day: running short of
+# either stresses it and its efficiency falls. So if planted
+# trays' efficiency falls with the lights off, they need
+# light; if it falls with them on, they need darkness. Spare
+# light speeds growth (up to 2x) while darkness lasts, so the
+# lights stay on as long as the plants take it.
+# Housing Setting shows the average efficiency in %.
+alias rN r0 # trays
+alias rOcc r1 # planted trays
+alias rEff r2 # average efficiency of planted trays
+alias rLast r3 # rEff at the last sample
+alias rLastOcc r4
+alias rOn r5
+alias rHold r6 # samples until the lights may switch again
+alias rTick r7
+alias rTmp r8
+define cTray HASH("StructureHydroponicsTrayData")
+define cLight HASH("StructureGrowLight")
+define cSample 20 # ticks between samples (10 s)
+define cHold 6 # samples to wait after a switch (60 s)
+define cKeep 0.999 # falling = below 99.9% of the last sample
+
+move rOn 1
+main:
+yield
+add rTick rTick 1
+blt rTick cSample main
+move rTick 0
+lb rN cTray PrefabHash Sum
+div rN rN cTray # tray count
+lbs rOcc cTray 0 Occupied Sum
+beqz rOcc empty
+lbs rEff cTray 0 Efficiency Sum
+add rEff rEff rN # empty trays read -1
+sub rEff rEff rOcc
+div rEff rEff rOcc
+mul rTmp rEff 100
+s db Setting rTmp
+sub rHold rHold 1
+move rTmp rLast
+move rLast rEff
+bne rOcc rLastOcc replanted
+bgtz rHold apply
+mul rTmp rTmp cKeep
+bge rEff rTmp apply # not falling
+seqz rOn rOn # falling: switch
+move rHold cHold
+apply:
+sb cLight On rOn
+j main
+
+replanted: # planted or harvested: new baseline, no switch
+move rLastOcc rOcc
+j apply
+
+empty: # nothing planted: lights off, back on once planted
+sb cLight On 0
+move rOn 1
+move rLastOcc 0
+s db Setting 0
+j main

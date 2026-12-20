@@ -1,74 +1,86 @@
-# Based off of CowsAreEvil's Harvie Controller
-define GETSEEDS 0  # -1(No)  0(Yes)
-
+# Harvie controller, based on CowsAreEvil's. Harvie "Rnn"
+# (R01-R20) tends tray "Hnn". Plants when the tray is empty and
+# livable, harvests when ripe. One set per tick; missing ones
+# are skipped. Setting 0 on this housing pauses planting (it is
+# set to 1 on start). seedSorters.ic10 keeps the logic sorters
+# that feed the Harvies sending them seeds only.
+alias rI r0 # set index
+alias rHarvie r1
+alias rTray r2
+alias rTmp r3
+define cHarvie HASH("StructureHarvie")
+define cTray HASH("StructureHydroponicsTrayData")
+define cSets 20
+define cWaitSeeds 0 # 0: in the seed stage (seed, then produce), -1: when ripe
+define cMinTemp 278.15 # K (5 C): plant only between these
+define cMaxTemp 323.15 # K (50 C)
 s db Setting 1
-
-alias harvie r1
-alias tray r2
-
-start:
+push HASH("R01")
+push HASH("H01")
+push HASH("R02")
+push HASH("H02")
+push HASH("R03")
+push HASH("H03")
+push HASH("R04")
+push HASH("H04")
+push HASH("R05")
+push HASH("H05")
+push HASH("R06")
+push HASH("H06")
+push HASH("R07")
+push HASH("H07")
+push HASH("R08")
+push HASH("H08")
+push HASH("R09")
+push HASH("H09")
+push HASH("R10")
+push HASH("H10")
+push HASH("R11")
+push HASH("H11")
+push HASH("R12")
+push HASH("H12")
+push HASH("R13")
+push HASH("H13")
+push HASH("R14")
+push HASH("H14")
+push HASH("R15")
+push HASH("H15")
+push HASH("R16")
+push HASH("H16")
+push HASH("R17")
+push HASH("H17")
+push HASH("R18")
+push HASH("H18")
+push HASH("R19")
+push HASH("H19")
+push HASH("R20")
+push HASH("H20")
+main:
 yield
-move harvie HASH("R0")
-move tray HASH("H0")
-jal checkdevice
-yield
-move harvie HASH("R1")
-move tray HASH("H1")
-jal checkdevice
-yield
-move harvie HASH("R2")
-move tray HASH("H2")
-jal checkdevice
-yield
-move harvie HASH("R3")
-move tray HASH("H3")
-jal checkdevice
-yield
-move harvie HASH("R4")
-move tray HASH("H4")
-jal checkdevice
-yield
-move harvie HASH("R5")
-move tray HASH("H5")
-jal checkdevice
-yield
-move harvie HASH("R6")
-move tray HASH("H6")
-jal checkdevice
-yield
-move harvie HASH("R7")
-move tray HASH("H7")
-jal checkdevice
-yield
-move harvie HASH("R8")
-move tray HASH("H8")
-jal checkdevice
-yield
-move harvie HASH("R9")
-move tray HASH("H9")
-jal checkdevice
-j start
-
-checkdevice:
-lbn r0 958056199 harvie Activate Sum
-bnez r0 ra
-lbns r0 -1841632400 tray 0 Mature Sum
-beq r0 -1 plant
-bne r0 1 ra
-lbns r0 -1841632400 tray 0 Seeding Sum
-blt r0 GETSEEDS ra
-sbn 958056199 harvie Harvest 1
-j ra
-
+mul rTmp rI 2
+get rHarvie db rTmp
+add rTmp rTmp 1
+get rTray db rTmp
+add rI rI 1
+mod rI rI cSets
+lbn rTmp cHarvie rHarvie Activate Sum
+bnez rTmp main # busy planting or harvesting
+lbns rTmp cTray rTray 0 Mature Sum # -1 empty, 0 growing, 1 ripe
+beq rTmp -1 plant
+bne rTmp 1 main
+lbns rTmp cTray rTray 0 Seeding Sum # -1 no, 1 seed to take, 0 taken
+blt rTmp cWaitSeeds main
+sbn cHarvie rHarvie Harvest 1
+j main
 plant:
-lbns r0 958056199 harvie 0 Quantity Sum
-beqz r0 ra
-l r0 db Setting
-beqz r0 ra
-lbn r0 -1841632400 tray Pressure Sum
-beqz r0 ra
-lbn r0 -1841632400 tray Temperature Sum
-blt r0 278 ra
-bgt r0 323 ra
-sbn 958056199 harvie Plant 1
-j ra
+l rTmp db Setting
+beqz rTmp main # planting switched off
+lbns rTmp cHarvie rHarvie 0 Quantity Sum
+beqz rTmp main # no seeds in the Harvie
+lbn rTmp cTray rTray Pressure Sum
+beqz rTmp main # no air in the tray
+lbn rTmp cTray rTray Temperature Sum
+blt rTmp cMinTemp main
+bgt rTmp cMaxTemp main
+sbn cHarvie rHarvie Plant 1
+j main

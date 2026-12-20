@@ -1,0 +1,88 @@
+# Programs logic sorters "S01"-"S20" (the ones feeding the
+# Harvies) to send seed bags to the sorted output (Harvie) and
+# everything else, produce included, to unsorted (storage).
+# Checks one sorter per pass and rewrites it if its program
+# differs, e.g. after it is rebuilt.
+alias rI r0 # sorter index
+alias rId r1
+alias rJ r2 # seed index
+alias rTmp r3
+alias rWant r4
+define cSorter HASH("StructureLogicSorter")
+define cSorters 20
+define cSeeds 20
+define cAny 1 # sorter Mode: sort when any instruction matches
+# Stack 0-19: seed bags (SeedBag_Wheet is the game's spelling)
+push HASH("SeedBag_Blueberry")
+push HASH("SeedBag_Cocoa")
+push HASH("SeedBag_Corn")
+push HASH("SeedBag_DargaFern")
+push HASH("SeedBag_Fern")
+push HASH("SeedBag_HadesAlpha")
+push HASH("SeedBag_HadesBeta")
+push HASH("SeedBag_Mushroom")
+push HASH("SeedBag_Potato")
+push HASH("SeedBag_Pumpkin")
+push HASH("SeedBag_Rice")
+push HASH("SeedBag_Soybean")
+push HASH("SeedBag_Strawberry")
+push HASH("SeedBag_SugarCane")
+push HASH("SeedBag_Switchgrass")
+push HASH("SeedBag_Tomato")
+push HASH("SeedBag_Watermelon")
+push HASH("SeedBag_Wheet")
+push HASH("SeedBag_WinterspawnAlpha")
+push HASH("SeedBag_WinterspawnBeta")
+# Stack 20-39: sorter names
+push HASH("S01")
+push HASH("S02")
+push HASH("S03")
+push HASH("S04")
+push HASH("S05")
+push HASH("S06")
+push HASH("S07")
+push HASH("S08")
+push HASH("S09")
+push HASH("S10")
+push HASH("S11")
+push HASH("S12")
+push HASH("S13")
+push HASH("S14")
+push HASH("S15")
+push HASH("S16")
+push HASH("S17")
+push HASH("S18")
+push HASH("S19")
+push HASH("S20")
+main:
+yield
+add rTmp rI cSeeds
+get rTmp db rTmp
+add rI rI 1
+mod rI rI cSorters
+lbn rId cSorter rTmp ReferenceId Sum
+beqz rId main # no such sorter
+sbn cSorter rTmp Mode cAny
+move rJ 0
+check:
+jal want
+getd rTmp rId rJ
+bne rTmp rWant write
+add rJ rJ 1
+blt rJ cSeeds check
+getd rTmp rId rJ # nothing may follow the list
+beqz rTmp main
+write:
+clrd rId
+move rJ 0
+fill:
+jal want
+putd rId rJ rWant
+add rJ rJ 1
+blt rJ cSeeds fill
+j main
+want: # rWant = "prefab hash equals seed rJ" instruction
+get rWant db rJ
+mul rWant rWant 256 # the hash goes in bits 8-39
+add rWant rWant SorterInstruction.FilterPrefabHashEquals
+j ra
